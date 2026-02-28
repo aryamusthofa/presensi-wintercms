@@ -1,0 +1,16 @@
+<!-- plugins/presensi/pegawai/components/presensi.htm -->
+
+title = "Presensi Pegawai"
+url = "/presensi"
+
+[presensi]
+==
+function onStart() {
+    $this['pegawai'] = \Presensi\Pegawai\Models\Pegawai::find(1);
+}
+==
+<div class="container">
+    <h2>Presensi Pegawai</h2>
+    <button data-request="onPresensiMasuk">Presensi Masuk</button>
+    <button data-request="onPresensiPulang">Presensi Pulang</button>
+</div>

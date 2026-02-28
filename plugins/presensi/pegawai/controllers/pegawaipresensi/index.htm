@@ -1,0 +1,28 @@
+<div class="scoreboard">
+    <div class="scoreboard-content">
+        <h2>Presensi Pegawai</h2>
+        <p>
+            <strong>Nama:</strong> {{ pegawai.nama }}<br>
+            <strong>Email:</strong> {{ pegawai.email }}
+        </p>
+
+        <div class="control-button-list">
+            <button 
+                class="btn btn-primary btn-lg"
+                data-request="onMasuk"
+                data-request-flash
+                data-request-update="presensi/pegawai/pegawaipresensi/index: .scoreboard-content">
+                Presensi Masuk
+            </button>
+
+            <button 
+                class="btn btn-danger btn-lg"
+                style="margin-left: 20px;"
+                data-request="onPulang"
+                data-request-flash
+                data-request-update="presensi/pegawai/pegawaipresensi/index: .scoreboard-content">
+                Presensi Pulang
+            </button>
+        </div>
+    </div>
+</div>

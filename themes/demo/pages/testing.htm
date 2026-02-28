@@ -1,0 +1,177 @@
+title = "Testing"
+url = "/testing"
+layout = "default"
+description = "testing project"
+is_hidden = 0
+==
+<?php
+function onStart()
+{
+    $pegawai = \Presensi\Pegawai\Models\Pegawai::find(1);
+    if (!$pegawai) {
+        throw new \Exception('Data pegawai tidak ditemukan');
+    }
+    $this['pegawai'] = $pegawai;
+
+    // Cek status presensi hari ini
+    $today = \Carbon\Carbon::today();
+    $presensi = \Presensi\Pegawai\Models\Presensi::where('pegawai_id', $pegawai->id)
+        ->whereDate('waktu', $today)
+        ->get()
+        ->keyBy('tipe');
+
+    $this['sudahMasuk'] = $presensi->has('masuk');
+    $this['sudahPulang'] = $presensi->has('pulang');
+}
+
+function onMasuk()
+{
+    $pegawai = \Presensi\Pegawai\Models\Pegawai::find(1);
+    $today = \Carbon\Carbon::today();
+
+    $sudah = \Presensi\Pegawai\Models\Presensi::where('pegawai_id', $pegawai->id)
+        ->where('tipe', 'masuk')
+        ->whereDate('waktu', $today)
+        ->exists();
+
+    if ($sudah) {
+        \Flash::warning('Anda sudah presensi masuk hari ini.');
+        return;
+    }
+
+    \Presensi\Pegawai\Models\Presensi::create([
+        'pegawai_id' => $pegawai->id,
+        'tipe' => 'masuk',
+        'waktu' => \Carbon\Carbon::now()
+    ]);
+
+    \Flash::success('Presensi masuk berhasil pada ' . \Carbon\Carbon::now()->format('H:i:s'));
+}
+
+function onPulang()
+{
+    $pegawai = \Presensi\Pegawai\Models\Pegawai::find(1);
+    $today = \Carbon\Carbon::today();
+
+    $belumMasuk = \Presensi\Pegawai\Models\Presensi::where('pegawai_id', $pegawai->id)
+        ->where('tipe', 'masuk')
+        ->whereDate('waktu', $today)
+        ->doesntExist();
+
+    if ($belumMasuk) {
+        \Flash::error('Anda belum presensi masuk hari ini!');
+        return;
+    }
+
+    $sudahPulang = \Presensi\Pegawai\Models\Presensi::where('pegawai_id', $pegawai->id)
+        ->where('tipe', 'pulang')
+        ->whereDate('waktu', $today)
+        ->exists();
+
+    if ($sudahPulang) {
+        \Flash::warning('Anda sudah presensi pulang hari ini.');
+        return;
+    }
+
+    \Presensi\Pegawai\Models\Presensi::create([
+        'pegawai_id' => $pegawai->id,
+        'tipe' => 'pulang',
+        'waktu' => \Carbon\Carbon::now()
+    ]);
+
+    \Flash::success('Presensi pulang berhasil pada ' . \Carbon\Carbon::now()->format('H:i:s'));
+}
+?>
+==
+<div class="container mt-5 mb-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card shadow-lg border-0">
+                <div class="card-header bg-gradient-primary text-white text-center py-4">
+                    <h2 class="mb-0"><i class="icon-clock-o"></i> Sistem Presensi Pegawai</h2>
+                    <p class="mb-0 mt-2 opacity-75" id="current-time"></p>
+                </div>
+                <div class="card-body text-center py-5">
+                    <h4 class="text-muted">Selamat datang,</h4>
+                    <h1 class="display-5 fw-bold text-primary mb-2">{{ pegawai.nama }}</h1>
+                    <p class="lead text-muted mb-5">{{ pegawai.email }}</p>
+
+                    <div class="d-flex justify-content-center gap-4 flex-wrap">
+                        <button 
+                            class="btn btn-success btn-lg px-5 py-3 shadow-sm"
+                            data-request="onMasuk"
+                            data-request-flash
+                            data-request-success="onSuccessMasuk"
+                            id="btn-masuk">
+                            <i class="icon-login"></i> Presensi Masuk
+                        </button>
+
+                        <button 
+                            class="btn btn-danger btn-lg px-5 py-3 shadow-sm"
+                            data-request="onPulang"
+                            data-request-flash
+                            data-request-success="onSuccessPulang"
+                            id="btn-pulang">
+                            <i class="icon-logout"></i> Presensi Pulang
+                        </button>
+                    </div>
+
+                    <div class="mt-4">
+                        <div id="status-presensi" class="alert d-none"></div>
+                    </div>
+                </div>
+                <div class="card-footer text-center text-muted small">
+                    Sistem Presensi Pegawai • WinterCMS Laravel
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Update jam real-time
+    function updateClock() {
+        const now = new Date();
+        const options = { 
+            weekday: 'long', 
+            year: 'numeric', 
+            month: 'long', 
+            day: 'numeric', 
+            hour: '2-digit', 
+            minute: '2-digit', 
+            second: '2-digit' 
+        };
+        document.getElementById('current-time').textContent = now.toLocaleDateString('id-ID', options);
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // Handler sukses masuk
+    function onSuccessMasuk(data) {
+        $('#btn-masuk').addClass('disabled').prop('disabled', true);
+        showStatus('success', data.responseJSON.flash.success || 'Presensi masuk berhasil!');
+    }
+
+    // Handler sukses pulang
+    function onSuccessPulang(data) {
+        $('#btn-pulang').addClass('disabled').prop('disabled', true);
+        showStatus('success', data.responseJSON.flash.success || 'Presensi pulang berhasil!');
+    }
+
+    function showStatus(type, message) {
+        const alert = $('#status-presensi');
+        alert.removeClass('d-none alert-success alert-warning alert-danger')
+             .addClass('alert-' + (type === 'success' ? 'success' : 'warning'))
+             .html('<strong>' + message + '</strong>');
+    }
+</script>
+
+<style>
+    .bg-gradient-primary {
+        background: linear-gradient(135deg, #007bff, #0056b3);
+    }
+    .btn:disabled {
+        opacity: 0.7;
+        cursor: not-allowed;
+    }
+</style>
